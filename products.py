@@ -1,0 +1,106 @@
+import math
+
+class Option:
+    """
+    Base class for every product. Subclasses override payoff()
+    """
+
+    def __init__(self, trade_id, strike, expiry):
+        """
+        Args:
+            trade_id (str): Name of the trade
+            strike (float): Strike level
+            expiry (float): Years until the product ends
+        """
+        self.trade_id = trade_id
+        self.strike = strike
+        self.expiry = expiry
+
+    def payoff(self, path):
+        """
+        Args:
+            path (numpy array): Index levels from today to expiry
+
+        Returns:
+            Amount the product pays at expiry
+        """
+        raise NotImplementedError("Each product must define its own payoff.")
+
+    def discounted_payoff(self, path, rate):
+        """
+        Converts the payoff into today's money
+
+        Args:
+            path (numpy array): One path (1D)
+            rate (float): Risk-free rate
+
+        Returns:
+            Payoff discounted back to today
+        """
+        return self.payoff(path) * math.exp(-rate * self.expiry)
+
+class EuropeanCall(Option):
+    """
+    Pays the amount the index finishes above the strike
+    """
+
+    def payoff(self, path):
+        final = path[-1]
+        return max(final - self.strike, 0)
+
+class BarrierOption(Option):
+    """
+    Call that turns on or off if the index touches a barrier level
+    """
+
+    def __init__(self, trade_id, strike, expiry, barrier, direction, kind):
+        """
+        Args:
+            trade_id (str): Name of the trade
+            strike (float): Strike level
+            expiry (float): Years until the product ends
+            barrier (float): The tripwire level
+            direction (str): "up" or "down"
+            kind (str) "in" or "out"
+        """
+        self.trade_id = trade_id
+        self.strike = strike
+        self.expiry = expiry
+        self.barrier = barrier
+        self.direction = direction
+        self.kind = kind
+
+    def payoff(self, path):
+        """
+        Args:
+            path (numpy array): One path per row
+
+        Returns:
+            Call payoff if the barrier condition is met
+        """
+        # Checks if path ever reaches the barrier
+        if self.direction == "up":
+            touched = path.max(axis = -1) >= self.barrier
+        else:
+            touched = path.min(axis = -1) <= self.barrier
+
+        call_payoff = max(path[-1] - self.strike, 0)
+
+        if self.kind == "out" and not touched:
+            return call_payoff
+        elif self.kind == "in" and touched:
+            return call_payoff
+        return 0
+
+
+if __name__ == "__main__":
+    from market import MarketData
+    from simulation import simulate_paths
+
+    market = MarketData(5000, 0.20, 0.04, 0.013)
+    paths = simulate_paths(market, expiry=1, num_paths=5, steps=10, seed=2008)
+
+    call = EuropeanCall("T001", strike=5000, expiry=1.0)
+
+    for path in paths:
+        print(f"{path[-1]:.2f}, {call.payoff(path):.2f}")

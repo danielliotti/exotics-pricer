@@ -1,0 +1,95 @@
+import math
+import numpy as np
+
+def monte_carlo_price(product, market, num_paths, steps_per_year, seed):
+    """
+    Prices a product by averaging its discounted payoff over simulated paths
+
+    Args:
+        product (Option): Any product object
+        market (MarketData): Market inputs
+        num_paths (int): Number of paths to simulate
+        steps_per_year (int): Time steps per year in each path
+        seed (int): Random seed so results repeat exactly
+
+
+    Returns:
+        Price and standard error as floats
+    """
+
+    steps = max(1, int(steps_per_year * product.expiry))
+    paths = simulate_paths(market, product.expiry, num_paths, steps, seed)
+
+    # Collect the discounted payoff of every path
+    payoffs = []
+    for path in paths:
+        payoffs.append(product.discounted_payoff(path, market.rate))
+
+    price = float(np.mean(payoffs))
+    std_error = float(np.std(payoffs) / math.sqrt(num_paths))
+    return price, std_error
+
+def normal_cdf(x):
+    """
+    Probability that a standard normal number is below x
+
+    Args:
+        x (float): Any number
+
+    Returns:
+        Probability between 0 and 1
+    """
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+def black_scholes_call(market, strike, expiry):
+    """
+    Exact price of a European call option
+
+    Args:
+        market (MarketData): Market inputs
+        strike (float): Strike level
+        expiry (float): Years until expiry
+
+    Returns:
+        Exact call price
+    """
+    S = market.spot
+    K = strike
+    T = expiry
+    r = market.rate
+    q = market.div_yield
+    vol = market.vol
+
+    vol_sqrt_t = vol * math.sqrt(T)
+    d1 = (math.log(S / K) + (r - q + 0.5 * vol ** 2) * T) / vol_sqrt_t
+    d2 = d1 - vol_sqrt_t
+
+    return S * math.exp(-q * T) * normal_cdf(d1) - K * math.exp(-r * T) * normal_cdf(d2)
+
+if __name__ == "__main__":
+    from market import MarketData
+    from products import EuropeanCall, BarrierOption
+
+    market = MarketData(5000, 0.20, 0.04, 0.013)
+    call = EuropeanCall("T001", strike=5000, expiry=1.0)
+
+    price, std_error = monte_carlo_price(call, market, 20000, 52, 2008)
+
+    low = price - 1.96 * std_error
+    high = price + 1.96 * std_error
+    print(f"20,000 paths: {price:.2f}  (95% range: {low:.2f} to {high:.2f})")
+
+    bs_price = black_scholes_call(market, call.strike, call.expiry)
+    print(f"Black-Scholes: {bs_price:.2f}")
+    print("PASS" if low <= bs_price <= high else "FAIL")
+
+    knock_in = BarrierOption("T002", 5000, 1.0, 6000, "up", "in")
+    knock_out = BarrierOption("T003", 5000, 1.0, 6000, "up", "out")
+
+    in_price, in_error = monte_carlo_price(knock_in, market, 20000, 52, 2008)
+    out_price, out_error = monte_carlo_price(knock_out, market, 20000, 52, 2008)
+
+    print(f"Up-and-in:  {in_price:.2f}")
+    print(f"Up-and-out: {out_price:.2f}")
+    print(f"In + out:   {in_price + out_price:.2f}  (call: {price:.2f})")
+    print("PASS" if abs(in_price + out_price - price) < 1e-6 else "FAIL")
