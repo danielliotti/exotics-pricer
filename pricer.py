@@ -68,7 +68,7 @@ def black_scholes_call(market, strike, expiry):
 
 if __name__ == "__main__":
     from market import MarketData
-    from products import EuropeanCall, EuropeanPut, BarrierOption
+    from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall
 
     market = MarketData(5000, 0.20, 0.04, 0.013)
     call = EuropeanCall("T001", strike=5000, expiry=1.0)
@@ -102,3 +102,8 @@ if __name__ == "__main__":
     parity = market.spot * math.exp(-market.div_yield * 1.0) - 5000 * math.exp(-market.rate * 1.0)
     print(f"Call - put: {price - put_price:.2f}  (parity: {parity:.2f})")
     print("PASS" if abs((price - put_price) - parity) < 2 * std_error else "FAIL")
+
+    asian = AsianCall("T005", strike=5000, expiry=1.0)
+    asian_price, asian_error = monte_carlo_price(asian, market, 20000, 52, 2008)
+    print(f"Asian call: {asian_price:.2f}  (European call: {price:.2f})")
+    print("PASS" if asian_price < price else "FAIL")

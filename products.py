@@ -107,6 +107,22 @@ class BarrierOption(Option):
             return call_payoff * ~touched
         return call_payoff * touched
 
+class AsianCall(Option):
+    """
+    Pays the amount the average index level finishes above the strike
+    """
+
+    def payoff(self, path):
+        """
+        Args:
+            path (numpy array): One path (1D), or many paths, one per row (2D)
+
+        Returns:
+            Amount the asian call pays at expiry
+        """
+        average = path[..., 1:].mean(axis=-1)
+        return np.maximum(average - self.strike, 0)
+
 
 if __name__ == "__main__":
     from market import MarketData
