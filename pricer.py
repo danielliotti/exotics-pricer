@@ -69,7 +69,7 @@ def black_scholes_call(market, strike, expiry):
 
 if __name__ == "__main__":
     from market import MarketData
-    from products import EuropeanCall, BarrierOption
+    from products import EuropeanCall, EuropeanPut, BarrierOption
 
     market = MarketData(5000, 0.20, 0.04, 0.013)
     call = EuropeanCall("T001", strike=5000, expiry=1.0)
@@ -94,3 +94,12 @@ if __name__ == "__main__":
     print(f"Up-and-out: {out_price:.2f}")
     print(f"In + out:   {in_price + out_price:.2f}  (call: {price:.2f})")
     print("PASS" if abs(in_price + out_price - price) < 1e-6 else "FAIL")
+
+    put = EuropeanPut("T004", strike=5000, expiry=1.0)
+    put_price, put_error = monte_carlo_price(put, market, 20000, 52, 2008)
+    print(f"Put: {put_price:.2f}")
+
+    # Put-call parity: call - put should equal S*e^(-qT) - K*e^(-rT)
+    parity = market.spot * math.exp(-market.div_yield * 1.0) - 5000 * math.exp(-market.rate * 1.0)
+    print(f"Call - put: {price - put_price:.2f}  (parity: {parity:.2f})")
+    print("PASS" if abs((price - put_price) - parity) < 2 * std_error else "FAIL")
