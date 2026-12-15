@@ -1,4 +1,5 @@
 import math
+from simulation import simulate_paths
 import numpy as np
 
 def monte_carlo_price(product, market, num_paths, steps_per_year, seed):
