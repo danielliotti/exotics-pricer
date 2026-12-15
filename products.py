@@ -1,4 +1,5 @@
 import math
+import numpy as np
 
 class Option:
     """
@@ -45,8 +46,24 @@ class EuropeanCall(Option):
     """
 
     def payoff(self, path):
-        final = path[-1]
-        return max(final - self.strike, 0)
+        final = path[...,-1]
+        return np.maximum(final - self.strike, 0)
+
+class EuropeanPut(Option):
+    """
+    Pays the amount index finishes below the strike
+    """
+
+    def payoff(self, path):
+        """
+        Args:
+            path (numpy array): One path (1D), or many paths, one per row (2D)
+
+        Returns:
+            Amount the put pays at expiry
+        """
+        final = path[...,-1]
+        return np.maximum(self.strike - final, 0)
 
 class BarrierOption(Option):
     """
@@ -84,13 +101,11 @@ class BarrierOption(Option):
         else:
             touched = path.min(axis = -1) <= self.barrier
 
-        call_payoff = max(path[-1] - self.strike, 0)
+        call_payoff = np.maximum(path[...,-1] - self.strike, 0)
 
-        if self.kind == "out" and not touched:
-            return call_payoff
-        elif self.kind == "in" and touched:
-            return call_payoff
-        return 0
+        if self.kind == "out":
+            return call_payoff * ~touched
+        return call_payoff * touched
 
 
 if __name__ == "__main__":
