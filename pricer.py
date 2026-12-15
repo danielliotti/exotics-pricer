@@ -13,7 +13,6 @@ def monte_carlo_price(product, market, num_paths, steps_per_year, seed):
         steps_per_year (int): Time steps per year in each path
         seed (int): Random seed so results repeat exactly
 
-
     Returns:
         Price and standard error as floats
     """
