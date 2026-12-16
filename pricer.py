@@ -68,7 +68,7 @@ def black_scholes_call(market, strike, expiry):
 
 if __name__ == "__main__":
     from market import MarketData
-    from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall, DigitalCall
+    from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall, DigitalCall, Autocallable
 
     market = MarketData(5000, 0.20, 0.04, 0.013)
     call = EuropeanCall("T001", strike=5000, expiry=1.0)
@@ -113,3 +113,15 @@ if __name__ == "__main__":
     max_value = 100 * math.exp(-market.rate * 1.0)
     print(f"Digital: {digital_price:.2f}  (must be between 0 and {max_value:.2f})")
     print("PASS" if 0 <= digital_price <= max_value else "FAIL")
+
+    # Autocallable: 3 years, 10% coupon, calls at 100%, protection at 60%
+    note = Autocallable("T007", 3.0, 0.10, 1.0, 0.6, 100)
+    note_price, note_error = monte_carlo_price(note, market, 20000, 52, 2008)
+    print(f"Autocallable: {note_price:.2f} +/- {note_error:.2f}")
+
+    # With almost no volatility the index just drifts up, so it must call at year 1
+    calm_market = MarketData(5000, 0.0001, 0.04, 0.013)
+    calm_price, calm_error = monte_carlo_price(note, calm_market, 20000, 52, 2008)
+    expected = 100 * 1.10 * math.exp(-0.04 * 1)
+    print(f"Calm market: {calm_price:.2f}  (expected: {expected:.2f})")
+    print("PASS" if abs(calm_price - expected) < 0.01 else "FAIL")

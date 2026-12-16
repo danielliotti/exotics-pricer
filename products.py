@@ -150,6 +150,63 @@ class DigitalCall(Option):
         final = path[..., -1]
         return self.cash * (final > self.strike)
 
+class Autocallable(Option):
+    """
+    Note that pays back early with a coupon if the index is at or above
+    its starting level on a yearly check date
+    """
+
+    def __init__(self, trade_id, expiry, coupon, autocall_level, protection, notional):
+        """
+        Args:
+            trade_id (str): Name of the trade
+            expiry (float): Years until the note ends (whole years)
+            coupon (float): Coupon per year, as a decimal (0.10 = 10%)
+            autocall_level (float): Calls if index / start >= this (1.0 = 100%)
+            protection (float): Capital is safe if index / start >= this (0.6 = 60%)
+            notional (float): Amount invested
+        """
+        super().__init__(trade_id, autocall_level, expiry)
+        self.coupon = coupon
+        self.autocall_level = autocall_level
+        self.protection = protection
+        self.notional = notional
+
+    def discounted_payoff(self, path, rate):
+        """
+        Args:
+            path (numpy array): One path (1D)
+            rate (float): Risk-free rate
+
+        Returns:
+            What the note pays, discounted from WHEN it pays
+        """
+        start = path[0]
+        steps = len(path) - 1
+        num_years = int(self.expiry)
+        called = False
+        result = 0
+        year = 1
+
+        # Check each yearly date until the note is called
+        while not called and year <= num_years:
+            index = round(year * steps / self.expiry)
+            level = path[index] / start
+            if level >= self.autocall_level:
+                result = self.notional * (1 + self.coupon * year) * math.exp(-rate * year)
+                called = True
+            year += 1
+
+        # Never called: capital back if above protection, otherwise lose the drop
+        if not called:
+            final_level = path[-1] / start
+            if final_level >= self.protection:
+                result = self.notional * math.exp(-rate * self.expiry)
+            else:
+                result = self.notional * final_level * math.exp(-rate * self.expiry)
+
+        return result
+
 
 if __name__ == "__main__":
     from market import MarketData
