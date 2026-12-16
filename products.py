@@ -123,6 +123,33 @@ class AsianCall(Option):
         average = path[..., 1:].mean(axis=-1)
         return np.maximum(average - self.strike, 0)
 
+class DigitalCall(Option):
+    """
+    Pays a fixed cash amount if the index finishes above the strike
+    """
+
+    def __init__(self, trade_id, strike, expiry, cash):
+        """
+        Args:
+            trade_id (str): Name of the trade
+            strike (float): Strike level
+            expiry (float): Years until the product ends
+            cash (float): Amount paid if the index finishes above the strike
+        """
+        super().__init__(trade_id, strike, expiry)
+        self.cash = cash
+
+    def payoff(self, path):
+        """
+        Args:
+            path (numpy array): One path (1D), or many paths, one per row (2D)
+
+        Returns:
+            Cash amount if the index finishes above the strike, otherwise 0
+        """
+        final = path[..., -1]
+        return self.cash * (final > self.strike)
+
 
 if __name__ == "__main__":
     from market import MarketData

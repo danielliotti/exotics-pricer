@@ -68,7 +68,7 @@ def black_scholes_call(market, strike, expiry):
 
 if __name__ == "__main__":
     from market import MarketData
-    from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall
+    from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall, DigitalCall
 
     market = MarketData(5000, 0.20, 0.04, 0.013)
     call = EuropeanCall("T001", strike=5000, expiry=1.0)
@@ -107,3 +107,9 @@ if __name__ == "__main__":
     asian_price, asian_error = monte_carlo_price(asian, market, 20000, 52, 2008)
     print(f"Asian call: {asian_price:.2f}  (European call: {price:.2f})")
     print("PASS" if asian_price < price else "FAIL")
+
+    digital = DigitalCall("T006", strike=5000, expiry=1.0, cash=100)
+    digital_price, digital_error = monte_carlo_price(digital, market, 20000, 52, 2008)
+    max_value = 100 * math.exp(-market.rate * 1.0)
+    print(f"Digital: {digital_price:.2f}  (must be between 0 and {max_value:.2f})")
+    print("PASS" if 0 <= digital_price <= max_value else "FAIL")
