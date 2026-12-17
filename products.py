@@ -156,21 +156,23 @@ class Autocallable(Option):
     its starting level on a yearly check date
     """
 
-    def __init__(self, trade_id, expiry, coupon, autocall_level, protection, notional):
+    def __init__(self, trade_id, expiry, coupon, autocall_level, protection, notional, initial_level):
         """
         Args:
             trade_id (str): Name of the trade
             expiry (float): Years until the note ends (whole years)
             coupon (float): Coupon per year, as a decimal (0.10 = 10%)
-            autocall_level (float): Calls if index / start >= this (1.0 = 100%)
-            protection (float): Capital is safe if index / start >= this (0.6 = 60%)
+            autocall_level (float): Calls if index / initial >= this (1.0 = 100%)
+            protection (float): Capital is safe if index / initial >= this (0.6 = 60%)
             notional (float): Amount invested
+            initial_level (float): Index level locked in on the trade date
         """
-        super().__init__(trade_id, autocall_level, expiry)
+        super().__init__(trade_id, initial_level, expiry)
         self.coupon = coupon
         self.autocall_level = autocall_level
         self.protection = protection
         self.notional = notional
+        self.initial_level = initial_level
 
     def discounted_payoff(self, path, rate):
         """
@@ -181,7 +183,7 @@ class Autocallable(Option):
         Returns:
             What the note pays, discounted from WHEN it pays
         """
-        start = path[0]
+        start = self.initial_level
         steps = len(path) - 1
         num_years = int(self.expiry)
         called = False

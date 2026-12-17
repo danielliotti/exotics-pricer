@@ -148,7 +148,7 @@ if __name__ == "__main__":
     print("PASS" if 0 <= digital_price <= max_value else "FAIL")
 
     # Autocallable: 3 years, 10% coupon, calls at 100%, protection at 60%
-    note = Autocallable("T007", 3.0, 0.10, 1.0, 0.6, 100)
+    note = Autocallable("T007", 3.0, 0.10, 1.0, 0.6, 100, 5000)
     note_price, note_error = monte_carlo_price(note, market, 20000, 52, 2008)
     print(f"Autocallable: {note_price:.2f} +/- {note_error:.2f}")
 
@@ -161,3 +161,6 @@ if __name__ == "__main__":
 
     greeks = compute_greeks(call, market, 20000, 52, 2008)
     print(f"Call delta: {greeks['delta']:.4f}  gamma: {greeks['gamma']:.6f}  vega: {greeks['vega']:.2f}")
+
+    note_greeks = compute_greeks(note, market, 20000, 52, 2008)
+    print(f"Autocallable delta: {note_greeks['delta']:.4f}  gamma: {note_greeks['gamma']:.6f}  vega: {note_greeks['vega']:.2f}")
