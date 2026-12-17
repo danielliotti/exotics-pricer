@@ -1,6 +1,7 @@
 import math
 from simulation import simulate_paths
 import numpy as np
+from market import MarketData
 
 def monte_carlo_price(product, market, num_paths, steps_per_year, seed):
     """
@@ -66,6 +67,38 @@ def black_scholes_call(market, strike, expiry):
 
     return S * math.exp(-q * T) * normal_cdf(d1) - K * math.exp(-r * T) * normal_cdf(d2)
 
+def compute_greeks(product, market, num_paths, steps_per_year, seed):
+    """
+    Computes price, delta, gamma and vega by bumping inputs and repricing
+
+    Args:
+        product (Option): Any product object
+        market (MarketData): Market inputs
+        num_paths (int): Number of paths to simulate
+        steps_per_year (int): Time steps per year in each path
+        seed (int): Random seed (the SAME seed is used for every reprice)
+
+    Returns:
+        Dictionary with keys "price", "delta", "gamma", "vega"
+    """
+    bump = 0.01 * market.spot
+
+    # Same market with spot nudged up and down by 1%
+    up_market = MarketData(market.spot + bump, market.vol, market.rate, market.div_yield)
+    down_market = MarketData(market.spot - bump, market.vol, market.rate, market.div_yield)
+    vol_market = MarketData(market.spot, market.vol + 0.01, market.rate, market.div_yield)
+
+    price, _ = monte_carlo_price(product, market, num_paths, steps_per_year, seed)
+    price_up, _ = monte_carlo_price(product, up_market, num_paths, steps_per_year, seed)
+    price_down, _ = monte_carlo_price(product, down_market, num_paths, steps_per_year, seed)
+    price_vol, _ = monte_carlo_price(product, vol_market, num_paths, steps_per_year, seed)
+
+    delta = (price_up - price_down) / (2 * bump)
+    gamma = (price_up - 2 * price + price_down) / bump ** 2
+    vega = price_vol - price
+
+    return {"price": price, "delta": delta, "gamma": gamma, "vega": vega}
+
 if __name__ == "__main__":
     from market import MarketData
     from products import EuropeanCall, EuropeanPut, BarrierOption, AsianCall, DigitalCall, Autocallable
@@ -119,9 +152,12 @@ if __name__ == "__main__":
     note_price, note_error = monte_carlo_price(note, market, 20000, 52, 2008)
     print(f"Autocallable: {note_price:.2f} +/- {note_error:.2f}")
 
-    # With almost no volatility the index just drifts up, so it must call at year 1
+    # Almost no volatility so index drifts up. Must call at year 1
     calm_market = MarketData(5000, 0.0001, 0.04, 0.013)
     calm_price, calm_error = monte_carlo_price(note, calm_market, 20000, 52, 2008)
     expected = 100 * 1.10 * math.exp(-0.04 * 1)
     print(f"Calm market: {calm_price:.2f}  (expected: {expected:.2f})")
     print("PASS" if abs(calm_price - expected) < 0.01 else "FAIL")
+
+    greeks = compute_greeks(call, market, 20000, 52, 2008)
+    print(f"Call delta: {greeks['delta']:.4f}  gamma: {greeks['gamma']:.6f}  vega: {greeks['vega']:.2f}")
