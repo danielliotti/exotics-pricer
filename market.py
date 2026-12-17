@@ -1,5 +1,7 @@
 import os
 import requests
+import math
+import numpy as np
 
 class MarketData:
     """
@@ -60,7 +62,34 @@ def download_series(series_id):
 
     return results
 
-if __name__ == "__main__":
+def live_market(div_yield=0.013):
+    """
+    Builds a MarketData from live FRED data
+
+    Args:
+        div_yield (float): Dividend yield as a decimal (not on FRED, so we set it)
+
+    Returns:
+        MarketData with today's spot, estimated vol, and current T-bill rate
+    """
     prices = download_series("SP500")
-    print(len(prices))
-    print(prices[-5:])
+
+    # Spot = the most recent close
+    spot = prices[-1][1]
+
+    # Volatility from the last year of daily moves (about 252 trading days)
+    closes = [value for date, value in prices[-253:]]
+    daily_moves = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes))]
+    vol = np.std(daily_moves) * math.sqrt(252)
+
+    # Risk-free rate = latest 3-month T-bill (FRED gives percent, so divide by 100)
+    rate = download_series("DTB3")[-1][1] / 100
+
+    return MarketData(spot, vol, rate, div_yield)
+
+if __name__ == "__main__":
+    market = live_market()
+    print(market)
+
+    vix = download_series("VIXCLS")[-1][1]
+    print(f"VIX (implied vol): {vix:.2f}%")
