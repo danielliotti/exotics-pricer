@@ -1,3 +1,6 @@
+import os
+import requests
+
 class MarketData:
     """
     Holds the market inputs needed to price any product
@@ -27,3 +30,37 @@ class MarketData:
             f"Risk-Free Rate: {self.rate * 100:.2f}%\n"
             f"Dividend Yield: {self.div_yield * 100:.2f}%"
         )
+
+fred_url = "https://api.stlouisfed.org/fred/series/observations"
+
+def download_series(series_id):
+    """
+    Downloads one data series from FRED
+
+    Args:
+        series_id (str): FRED series code, like "SP500"
+
+    Returns:
+        List of (date, value) pairs, oldest first, skipping missing days
+    """
+    api_key = os.environ.get("FRED_API_KEY")
+    params = {"series_id": series_id, "api_key": api_key, "file_type": "json"}
+
+    response = requests.get(fred_url, params=params, timeout=10)
+    response.raise_for_status()
+    data = response.json()
+
+    results = []
+
+    # Each observation looks like {"date": "2026-12-15", "value": "6812.34"}
+    for obs in data["observations"]:
+        if obs["value"] == ".":
+            continue
+        results.append((obs["date"], float(obs["value"])))
+
+    return results
+
+if __name__ == "__main__":
+    prices = download_series("SP500")
+    print(len(prices))
+    print(prices[-5:])
